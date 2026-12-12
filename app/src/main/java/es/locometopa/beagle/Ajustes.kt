@@ -28,8 +28,8 @@ class Ajustes(private val contexto: Context) {
     fun puntuar(id: String, delta: Int) { sp.edit().putInt("p_$id", (puntos(id) + delta).coerceIn(-6, 6)).apply() }
 
     /** Segundos de colchón respecto al directo en HLS para este enlace (sube solo si corta mucho). */
-    fun colchon(id: String): Int = sp.getInt("c_$id", 20).coerceAtLeast(20)
-    fun ponerColchon(id: String, seg: Int) { sp.edit().putInt("c_$id", seg.coerceIn(20, 30)).apply() }
+    fun colchon(id: String): Int = sp.getInt("c_$id", 12).coerceIn(12, 30)
+    fun ponerColchon(id: String, seg: Int) { sp.edit().putInt("c_$id", seg.coerceIn(12, 30)).apply() }
 
     /** Última sección abierta: la app vuelve a ella al arrancar. */
     var ultimaSeccion: String

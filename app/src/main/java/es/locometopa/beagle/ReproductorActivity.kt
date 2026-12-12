@@ -129,7 +129,7 @@ class ReproductorActivity : Activity() {
     private var ultimoOk = 0L
     private var cargaPendiente: Runnable? = null
     private val probadoTs = HashSet<String>()        // enlaces en los que HLS no arrancó y se ha probado el TS
-    private var colchonMs = 20_000L                  // 20 s por detrás del directo: aguanta mejor los parones del P2P
+    private var colchonMs = 12_000L
     private val cortes = ArrayList<Long>()           // momentos de los últimos cortes (para detectar enlaces inestables)
     private var listoDesde = 0L                      // desde cuándo está en «listo» sin parar
     private var posVista = -1L
@@ -939,7 +939,7 @@ class ReproductorActivity : Activity() {
         statUrl = emision.estado
         commandUrl = emision.orden
         val mi = MediaItem.Builder().setUri(Uri.parse(emision.url))
-        colchonMs = (fuentes.getOrNull(fuente)?.let { ajustes.colchon(it.id) } ?: 20) * 1000L
+        colchonMs = (fuentes.getOrNull(fuente)?.let { ajustes.colchon(it.id) } ?: 12) * 1000L
         if (hls) {
             mi.setMimeType(MimeTypes.APPLICATION_M3U8)
             // Unos segundos de colchón respecto al directo: los parones cortos del P2P no llegan a la imagen
