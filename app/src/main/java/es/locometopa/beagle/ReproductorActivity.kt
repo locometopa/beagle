@@ -94,6 +94,7 @@ class ReproductorActivity : Activity() {
     private lateinit var barraFondo: FrameLayout
     private lateinit var barraRelleno: View
     private lateinit var lateral: LinearLayout
+    private lateinit var listaLateral: LinearLayout
     private var botonesOpcionales = emptyList<Pair<View, () -> Boolean>>()
     private var filasValores = emptyList<Pair<TextView, () -> String>>()
     private var anchoLateral = 0
@@ -395,13 +396,21 @@ class ReproductorActivity : Activity() {
             setPadding(22 * d, 30 * d, 22 * d, 30 * d)
             setBackgroundColor(0xF2080E12.toInt())
         }
-        lateral.addView(texto(24f, Estilo.TEXTO, true).apply { text = "Reproducción"; setPadding(0, 0, 0, 12 * d) })
+        lateral.addView(texto(24f, Estilo.TEXTO, true).apply { text = "Reproducción" })
+        val subtitulo = texto(15f, Estilo.APAGADO, false).apply { setPadding(0, 0, 0, 10 * d); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        lateral.addView(subtitulo)
+        tituloLateral = subtitulo
+        // Todas las opciones en una lista que se desliza con ▲▼ (son más de las que caben)
+        listaLateral = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val desliza = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = false; addView(listaLateral) }
+        lateral.addView(desliza, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun seccion(t: String) { listaLateral.addView(texto(14f, Estilo.APAGADO, true).apply { text = t; setPadding(14 * d, 12 * d, 0, 4 * d) }) }
         val filas = ArrayList<Pair<View, () -> Boolean>>()
         val valores = ArrayList<Pair<TextView, () -> String>>()
         fun fila(icono: String, nombre: String, valor: () -> String, visible: () -> Boolean = { true }, accion: () -> Unit) {
             val v = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(14 * d, 10 * d, 14 * d, 10 * d)
+                setPadding(14 * d, 8 * d, 14 * d, 8 * d)
                 isFocusable = true; isClickable = true
                 val normal = GradientDrawable().apply { setColor(0); cornerRadius = 14f * d; setStroke(2 * d, 0) }
                 val foco = GradientDrawable().apply { setColor(0xFF173039.toInt()); cornerRadius = 14f * d; setStroke(2 * d, Estilo.ACENTO) }
@@ -413,18 +422,35 @@ class ReproductorActivity : Activity() {
             v.addView(texto(19f, Estilo.TEXTO, false).apply { text = nombre }, LinearLayout.LayoutParams(0, -2, 1f))
             val t = texto(17f, Estilo.ACENTO, false).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (ancho * 0.45f).toInt() }
             v.addView(t)
-            lateral.addView(v)
+            listaLateral.addView(v)
             filas.add(v to visible)
             valores.add(t to valor)
         }
+        seccion("Imagen y sonido")
         fila("♪", "Sonido", { pistaActual(C.TRACK_TYPE_AUDIO) }) { menuPistas(C.TRACK_TYPE_AUDIO) }
         fila("▤", "Subtítulos", { pistaActual(C.TRACK_TYPE_TEXT) }) { menuPistas(C.TRACK_TYPE_TEXT) }
         fila("▦", "Calidad", { calidadActual() }, { player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.length > 1 } }) { menuCalidad() }
         fila("⇄", "Enlace", { "${fuente + 1} de ${fuentes.size}" }, { fuentes.size > 1 }) { menuEnlaces() }
         fila("◧", "Formato", { if (formato == "hls") "HLS" else "TS" }, { fuentes.getOrNull(fuente)?.directo == false && !esVideo() }) { alternarFormato() }
         fila("⛶", "Pantalla", { listOf("Ajustada", "Ampliada", "Estirada")[modoPantalla] }) { cambiarPantalla() }
-        lateral.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
-        lateral.addView(texto(14f, Estilo.APAGADO, false).apply { text = "▲▼ elegir  ·  OK cambiar  ·  ◀ o Atrás: encoger el panel" })
+        seccion("Canal")
+        fila("★", "Favorito", { if (canales.getOrNull(indice)?.favorito == true) "Sí" else "No" }, { !esVideo() }) { canales.getOrNull(indice)?.let { alternarFavorito(it) } }
+        fila("◉", "Grabar", { if (canales.getOrNull(indice)?.let { grabandoId.containsKey(it.clave) } == true) "Grabando · parar" else "No" }, { !esVideo() }) {
+            val c = canales[indice]; if (grabandoId.containsKey(c.clave)) pararGrabacion(c) else menuGrabar(c)
+        }
+        fila("☰", "Ir a otro canal", { "${indice + 1} de ${canales.size}" }, { canales.size > 1 }) { menuCanales() }
+        fila("♫", "Convertir el sonido", { if (enAac()) "Convertido" else "Original" }, { esVideo() }) {
+            val e = fuentes[fuente]; val conv = enAac()
+            aacT = posVideo(); aacPend = -1L
+            if (conv) soloAac.remove(e.url) else soloAac.add(e.url)
+            ajustes.soloAac = soloAac; avisoAudio = conv; reintentos = 0
+            cargar(nuevo = false)
+        }
+        fila("⟳", "Volver a cargar", { "" }) { reintentos = 0; vueltas = 0; cargar(nuevo = false) }
+        fila("▣", "Recolocar la imagen", { "si se congela" }, { !esVideo() }) { recolocar() }
+        fila("ⓘ", "Datos técnicos", { "" }) { ocultarControles(); txtAyuda.text = datosTecnicos(); mostrarPanel(10000) }
+        fila("←", "Salir a la lista", { "" }) { finish() }
+        lateral.addView(texto(14f, Estilo.APAGADO, false).apply { text = "▲▼ elegir  ·  OK cambiar  ·  ◀ o Atrás: cerrar  ·  ≡ abre y cierra"; setPadding(0, 10 * d, 0, 0) })
         botonesOpcionales = filas
         filasValores = valores
         anchoLateral = ancho
@@ -446,7 +472,10 @@ class ReproductorActivity : Activity() {
         return g.getTrackFormat(i).height.takeIf { it > 0 }?.let { "${it}p" } ?: "Fijada"
     }
 
+    private var tituloLateral: TextView? = null
+
     private fun refrescarFilas() {
+        tituloLateral?.text = canales.getOrNull(indice)?.titulo ?: ""
         for ((v, visible) in botonesOpcionales) v.visibility = if (visible()) View.VISIBLE else View.GONE
         for ((t, valor) in filasValores) t.text = valor()
     }
@@ -488,7 +517,7 @@ class ReproductorActivity : Activity() {
         lateralAbierto = true
         lateral.visibility = View.VISIBLE
         panel.setPadding(64, 40, anchoLateral + 48, 48)
-        (1 until lateral.childCount).map { lateral.getChildAt(it) }.firstOrNull { it.isFocusable && it.visibility == View.VISIBLE }?.requestFocus()
+        (0 until listaLateral.childCount).map { listaLateral.getChildAt(it) }.firstOrNull { it.isFocusable && it.visibility == View.VISIBLE }?.requestFocus()
     }
 
     private fun cerrarLateral() {
@@ -1162,7 +1191,16 @@ class ReproductorActivity : Activity() {
         DialogoVista(this, titulo, textos, alElegir)
 
     /** ≡ (o mantener OK): opciones del canal. Lo de la emisión (pausa, sonido, calidad…) está en los controles de OK. */
+    /** ≡ del mando: abre la barra con el panel «Reproducción» desplegado (y si ya está abierto, lo cierra). */
     private fun opcionesCanal() {
+        if (!listo) return
+        if (controlesVisibles && lateralAbierto) { ocultarControles(); return }
+        if (!controlesVisibles) mostrarControles()
+        abrirLateral()
+        programarOcultarControles()
+    }
+
+    private fun opcionesCanalAntiguo() {
         if (!listo) return
         ocultarControles()
         mostrarPanel(8000)
