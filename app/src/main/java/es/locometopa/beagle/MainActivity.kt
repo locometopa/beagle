@@ -265,7 +265,7 @@ fun BeagleApp(conexion: Conexion, ajustes: Ajustes) {
                     Modifier.fillMaxWidth().background(Colores.Lateral).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    for (s in Seccion.entries) {
+                    for (s in Seccion.entries.filter { it != Seccion.Listas && it != Seccion.Movil }) {
                         ItemMenu(s.titulo, s == seccion, { seccion = s; ajustes.ultimaSeccion = s.name })
                         Spacer(Modifier.width(4.dp))
                     }
@@ -274,7 +274,7 @@ fun BeagleApp(conexion: Conexion, ajustes: Ajustes) {
         } else
         Row(Modifier.fillMaxSize().background(Colores.Fondo)) {
             // Tele: menú de iconos que se despliega al entrar con ◀, y cada pantalla con su cabecera
-            val orden = listOf(Seccion.Inicio, Seccion.Agenda, Seccion.Canales, Seccion.Videos, Seccion.Buscar, Seccion.Listas, Seccion.Movil, Seccion.Ajustes)
+            val orden = listOf(Seccion.Inicio, Seccion.Agenda, Seccion.Canales, Seccion.Videos, Seccion.Buscar, Seccion.Ajustes)  // Listas y Móvil están en Ajustes
             MenuLateral(orden.map { it.name to it.titulo }, seccion.name, { id -> Seccion.entries.firstOrNull { it.name == id }?.let { seccion = it; ajustes.ultimaSeccion = it.name } }) {
                 Spacer(Modifier.height(10.dp))
                 PildoraEstado(motor.first, motor.second, Modifier.padding(start = 8.dp))
