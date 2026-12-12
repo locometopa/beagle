@@ -82,7 +82,7 @@ fun BeagleApp(conexion: Conexion, ajustes: Ajustes) {
     MaterialTheme(colorScheme = darkColorScheme(primary = Colores.Acento, background = Colores.Fondo, onBackground = Colores.Texto)) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = Outfit))) {
         val alcance = rememberCoroutineScope()
-        var seccion by remember { mutableStateOf(Seccion.entries.firstOrNull { it.name == ajustes.ultimaSeccion } ?: Seccion.Inicio) }
+        var seccion by remember { mutableStateOf(Seccion.Inicio) }
         var catalogo by remember { mutableStateOf(conexion.catalogoLocal()) }
         var cargando by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
