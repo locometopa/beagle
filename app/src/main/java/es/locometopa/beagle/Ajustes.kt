@@ -91,7 +91,7 @@ class Ajustes(private val contexto: Context) {
 
     /** Canales en cuadrícula (si no, en lista). */
     var cuadricula: Boolean
-        get() = sp.getBoolean("cuadricula", false)
+        get() = sp.getBoolean("cuadricula", true)
         set(v) = sp.edit().putBoolean("cuadricula", v).apply()
 
     /** OK sobre un canal abre su ficha (opciones) en vez de reproducir. */

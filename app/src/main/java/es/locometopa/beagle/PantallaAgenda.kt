@@ -1,5 +1,6 @@
 package es.locometopa.beagle
 
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import android.content.Context
@@ -43,7 +44,7 @@ private fun mismoDia(a: Long, b: Long): Boolean {
     return x.get(Calendar.YEAR) == y.get(Calendar.YEAR) && x.get(Calendar.DAY_OF_YEAR) == y.get(Calendar.DAY_OF_YEAR)
 }
 
-private fun diaTexto(ms: Long): String {
+fun diaTexto(ms: Long): String {
     val ahora = System.currentTimeMillis()
     return when {
         mismoDia(ms, ahora) -> "Hoy"
@@ -186,7 +187,7 @@ fun PantallaAgenda(datos: Datos, conexion: Conexion) {
         DialogoBeagle(contexto).setTitle(e.titulo).setItems(textos.toTypedArray()) { _, i -> acciones[i]() }.setNegativeButton("Cerrar", null).show()
     }
     Column(Modifier.fillMaxSize().padding(horizontal = if (esMovil()) 10.dp else 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Agenda", fontSize = 28.sp, color = Colores.Texto, fontWeight = FontWeight.SemiBold)
+        if (esMovil()) Text("Agenda", fontSize = 28.sp, color = Colores.Texto, fontWeight = FontWeight.SemiBold)
         if (cat == null) {
             Text(if (datos.cargando) "Cargando…" else datos.error ?: "Sin datos", fontSize = 20.sp, color = Colores.Apagado)
             return@Column
@@ -216,10 +217,12 @@ fun PantallaAgenda(datos: Datos, conexion: Conexion) {
             if (ultimoDia == 0L || !mismoDia(ultimoDia, e.inicio)) { filas.add(diaTexto(e.inicio)); ultimoDia = e.inicio }
             filas.add(e)
         }
+        var elegido by remember(filtro) { mutableStateOf(lista.firstOrNull()) }
         if (filas.isEmpty()) Text("No hay eventos con este filtro.", fontSize = 18.sp, color = Colores.Apagado)
-        else LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        else Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filas, key = { if (it is Evento) "e-${it.id}" else "d-$it" }) { f ->
-                if (f is Evento) Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (f is Evento) Row(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) elegido = f }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         FilaEvento(f, cat, aviso = f.id in avisos, onLongClick = { alternarAviso(f) }, onMenu = { menuEvento(f) }) { abrirEvento(contexto, cat, f) }
                     }
@@ -227,6 +230,8 @@ fun PantallaAgenda(datos: Datos, conexion: Conexion) {
                 }
                 else Text((f as String).uppercase(), fontSize = 15.sp, color = Colores.Acento, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp, start = 6.dp))
             }
+        }
+        if (!esMovil()) elegido?.let { e -> DetalleEventoTele(e, cat, e.id in avisos, { alternarAviso(it) }, { menuEvento(it) }) }
         }
     }
 }

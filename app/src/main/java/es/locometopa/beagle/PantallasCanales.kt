@@ -67,8 +67,9 @@ fun ListaCanales(canales: List<Canal>, cambios: Int, alFavorito: (Canal) -> Unit
     val aj = remember { Ajustes(contexto.applicationContext) }
     if (aj.cuadricula) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(150.dp), modifier,
-            verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            (if (esMovil()) androidx.compose.foundation.lazy.grid.GridCells.Adaptive(150.dp) else androidx.compose.foundation.lazy.grid.GridCells.Fixed(5)), modifier,
+            verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
         ) {
             itemsCuadricula(canales, key = { it.clave }) { c -> TarjetaCanal(canales, c, cambios, alFavorito, aj) }
         }
@@ -85,6 +86,26 @@ private fun TarjetaCanal(lista: List<Canal>, c: Canal, cambios: Int, alFavorito:
     val contexto = LocalContext.current
     val fav = if (cambios >= 0) c.favorito else false
     val (estado, colorEstado) = estadoTexto(c)
+    if (!esMovil()) {
+        // Tele: tarjeta del diseño nuevo — estado arriba, nombre grande y lo que echan ahora
+        TarjetaTele(Modifier.fillMaxWidth().height(96.dp),
+            onClick = { if (aj.okFicha) opcionesCanal(contexto, lista, c, alFavorito) else abrirReproductor(contexto, lista, lista.indexOf(c)) },
+            onLongClick = { if (aj.okLargo == "opciones") opcionesCanal(contexto, lista, c, alFavorito) else alFavorito(c) },
+            onMenu = { opcionesCanal(contexto, lista, c, alFavorito) }) {
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.layout.Box(Modifier.width(6.dp).height(6.dp).background(Color(colorEstado), RoundedCornerShape(3.dp)))
+                    Text(estado, fontFamily = Figtree, fontSize = 11.sp, color = Color(colorEstado), maxLines = 1, modifier = Modifier.padding(start = 6.dp).weight(1f))
+                    if (fav) Text("★", fontSize = 12.sp, color = Colores.Acento)
+                }
+                Text(c.titulo, fontFamily = Marcador, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 19.sp,
+                    color = if (c.estado == 2) Colores.Apagado else Colores.Texto, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Text(c.ahora.ifEmpty { c.categoria }, fontFamily = Figtree, fontSize = 11.sp, color = Color(0xFFD5E0E6), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     Fila(onClick = {
         if (aj.okFicha) opcionesCanal(contexto, lista, c, alFavorito) else abrirReproductor(contexto, lista, lista.indexOf(c))
     }, modifier = Modifier.fillMaxWidth(),

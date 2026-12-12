@@ -80,7 +80,7 @@ class Datos(
 @Composable
 fun BeagleApp(conexion: Conexion, ajustes: Ajustes) {
     MaterialTheme(colorScheme = darkColorScheme(primary = Colores.Acento, background = Colores.Fondo, onBackground = Colores.Texto)) {
-        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = Outfit))) {
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = Figtree))) {
         val alcance = rememberCoroutineScope()
         var seccion by remember { mutableStateOf(Seccion.Inicio) }
         var catalogo by remember { mutableStateOf(conexion.catalogoLocal()) }
@@ -238,7 +238,11 @@ fun BeagleApp(conexion: Conexion, ajustes: Ajustes) {
 
         val contenido: @Composable () -> Unit = {
             when (seccion) {
-                Seccion.Inicio -> PantallaInicio(datos, ajustes) { seccion = Seccion.Ajustes }
+                Seccion.Inicio -> {
+                    val cat = catalogo
+                    if (!esMovil() && cat != null) PortadaTele(datos, cat, ajustes, conexion) { seccion = Seccion.Agenda }
+                    else PantallaInicio(datos, ajustes) { seccion = Seccion.Ajustes }
+                }
                 Seccion.Canales -> PantallaCanales(datos, conexion, ajustes)
                 Seccion.Agenda -> PantallaAgenda(datos, conexion)
                 Seccion.Videos -> PantallaVideos(conexion, servidorVacio)
@@ -269,30 +273,17 @@ fun BeagleApp(conexion: Conexion, ajustes: Ajustes) {
             }
         } else
         Row(Modifier.fillMaxSize().background(Colores.Fondo)) {
-            // Menú lateral, como el de HomeTV: fondo más oscuro, marca, píldoras y el estado abajo
-            Column(Modifier.width(184.dp).fillMaxHeight().background(Colores.Lateral).padding(horizontal = 14.dp, vertical = 20.dp)) {
-                // El logo completo tal cual (perro y «Beagle TV» en una línea), solo reducido para que quepa
-                androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(R.drawable.logo_completo), "Beagle TV",
-                    Modifier.fillMaxWidth().padding(bottom = 18.dp),
-                    contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
-                )
-                for (s in Seccion.entries) {
-                    ItemMenu(s.titulo, s == seccion, { seccion = s; ajustes.ultimaSeccion = s.name }, Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(2.dp))
-                }
-                Spacer(Modifier.weight(1f))
-                // Reloj y estado del motor abajo, como en HomeTV
-                var hora by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) {
-                    val formato = java.text.SimpleDateFormat("HH:mm", java.util.Locale("es", "ES"))
-                    while (true) { hora = formato.format(java.util.Date()); delay(15_000) }
-                }
-                Text(hora, fontSize = 26.sp, color = Colores.Texto, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp))
-                PildoraEstado(motor.first, motor.second, Modifier.padding(start = 12.dp))
-                vpn?.let { PildoraEstado(it.first, it.second, Modifier.padding(start = 12.dp)) }
+            // Tele: menú de iconos que se despliega al entrar con ◀, y cada pantalla con su cabecera
+            val orden = listOf(Seccion.Inicio, Seccion.Agenda, Seccion.Canales, Seccion.Videos, Seccion.Buscar, Seccion.Listas, Seccion.Movil, Seccion.Ajustes)
+            MenuLateral(orden.map { it.name to it.titulo }, seccion.name, { id -> Seccion.entries.firstOrNull { it.name == id }?.let { seccion = it; ajustes.ultimaSeccion = it.name } }) {
+                Spacer(Modifier.height(10.dp))
+                PildoraEstado(motor.first, motor.second, Modifier.padding(start = 8.dp))
+                vpn?.let { PildoraEstado(it.first, it.second, Modifier.padding(start = 8.dp)) }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) { contenido() }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                CabeceraTele(if (seccion == Seccion.Inicio) "Beagle TV" else seccion.titulo, seccion == Seccion.Inicio, motor, vpn)
+                Box(Modifier.weight(1f).fillMaxWidth()) { contenido() }
+            }
         }
             // Vídeo de entrada (solo si está activado en Ajustes y el servidor lo tiene): se salta con cualquier tecla
             var verIntro by remember { mutableStateOf(ajustes.intro && !servidorVacio) }
