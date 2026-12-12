@@ -51,19 +51,30 @@ fun AvisoActualizacion(ajustes: Ajustes, repetir: Int = 0, modifier: Modifier = 
     var ocultado by remember { mutableStateOf<String?>(null) }
     var origen by remember { mutableStateOf(ajustes.urlActualizaciones) }
 
-    // Se mira al abrir, y otra vez cada vez que el panel del servidor pide «Actualizar ya» (sube [repetir])
-    LaunchedEffect(repetir) {
-        if (repetir > 0) ocultado = null
-        // Sin conexión o sin version.txt no se avisa de nada: simplemente no hay actualización que ofrecer
-        var nueva: VersionNueva? = null
-        for (o in ajustes.origenesActualizacion()) {
-            try {
-                nueva = withContext(Dispatchers.IO) { Actualizador.buscar(o, ajustes.version()) }
-                origen = o
-                break // este origen ha respondido: es el que vale (haya o no versión nueva)
-            } catch (e: Exception) { /* se prueba el siguiente */ }
+    // Se mira al abrir, cada 30 minutos, y cuando se pide a mano (Ajustes o el panel del servidor)
+    val manual = BuscarActualizacion.veces
+    LaunchedEffect(repetir, manual) {
+        if (repetir > 0 || manual > 0) ocultado = null
+        while (true) {
+            // Se preguntan todos los orígenes y se queda la versión más alta: el servidor de casa puede tener una copia vieja
+            var nueva: VersionNueva? = null
+            var algunoResponde = false
+            for (o in ajustes.origenesActualizacion()) {
+                try {
+                    val v = withContext(Dispatchers.IO) { Actualizador.buscar(o, ajustes.version()) }
+                    algunoResponde = true
+                    if (v != null && (nueva == null || Actualizador.esMayor(v.version, nueva.version))) { nueva = v; origen = o }
+                } catch (e: Exception) { /* se prueba el siguiente */ }
+            }
+            if (nueva != null) fase = Fase.Hay(nueva.version)
+            else if (manual > 0 && BuscarActualizacion.avisar) {
+                BuscarActualizacion.avisar = false
+                android.widget.Toast.makeText(contexto,
+                    if (algunoResponde) "Ya tienes la última versión (${ajustes.version()})" else "No se ha podido comprobar: sin conexión",
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+            kotlinx.coroutines.delay(30 * 60_000L)
         }
-        if (nueva != null) fase = Fase.Hay(nueva.version)
     }
 
     fun actualizar(version: String) {
@@ -125,4 +136,11 @@ fun AvisoActualizacion(ajustes: Ajustes, repetir: Int = 0, modifier: Modifier = 
             }
         }
     }
+}
+
+/** Para pedir desde cualquier pantalla (Ajustes) que se busque una versión nueva ahora. */
+object BuscarActualizacion {
+    var veces by androidx.compose.runtime.mutableIntStateOf(0)
+    var avisar = false
+    fun ahora() { avisar = true; veces++ }
 }

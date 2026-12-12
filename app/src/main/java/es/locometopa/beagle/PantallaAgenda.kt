@@ -196,12 +196,12 @@ fun PantallaAgenda(datos: Datos, conexion: Conexion) {
             Text("El servidor no tiene agenda ahora mismo.", fontSize = 20.sp, color = Colores.Apagado)
             return@Column
         }
-        val deportes = cat.eventos.map { it.deporte }.filter { it.isNotEmpty() }.distinct().sorted()
-        val filtros = listOf("Todos", "En directo", "En abierto", "Con mis canales") + deportes
+        // Se calcula una vez por agenda y filtro (no en cada movimiento del mando: así no da tirones)
+        val filtros = remember(cat) { listOf("Todos", "En directo", "En abierto", "Con mis canales") + cat.eventos.map { it.deporte }.filter { it.isNotEmpty() }.distinct().sorted() }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(filtros, key = { it }) { f -> Chip(f, f == filtro, { filtro = f }) }
         }
-        val lista = cat.eventos.filter {
+        val lista = remember(cat, filtro) { cat.eventos.filter {
             when (filtro) {
                 "Todos" -> true
                 "En directo" -> it.vivo
@@ -209,13 +209,16 @@ fun PantallaAgenda(datos: Datos, conexion: Conexion) {
                 "Con mis canales" -> !it.posible && !it.apagada && cat.canalesDe(it).isNotEmpty()
                 else -> it.deporte == filtro
             }
-        }
+        } }
         // Cabeceras de día entre los eventos («Hoy», «Mañana»…)
-        val filas = ArrayList<Any>()
-        var ultimoDia = 0L
-        for (e in lista) {
-            if (ultimoDia == 0L || !mismoDia(ultimoDia, e.inicio)) { filas.add(diaTexto(e.inicio)); ultimoDia = e.inicio }
-            filas.add(e)
+        val filas = remember(lista) {
+            val l = ArrayList<Any>()
+            var ultimoDia = 0L
+            for (e in lista) {
+                if (ultimoDia == 0L || !mismoDia(ultimoDia, e.inicio)) { l.add(diaTexto(e.inicio)); ultimoDia = e.inicio }
+                l.add(e)
+            }
+            l
         }
         var elegido by remember(filtro) { mutableStateOf(lista.firstOrNull()) }
         if (filas.isEmpty()) Text("No hay eventos con este filtro.", fontSize = 18.sp, color = Colores.Apagado)

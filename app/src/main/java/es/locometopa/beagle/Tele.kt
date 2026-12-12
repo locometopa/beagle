@@ -235,12 +235,17 @@ fun PortadaTele(datos: Datos, cat: Catalogo, ajustes: Ajustes, conexion: Conexio
     val contexto = LocalContext.current
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val ahora = System.currentTimeMillis()
-    val conCanal = cat.eventos.filter { !it.aplazado && !it.posible && !it.apagada && cat.canalesDe(it).isNotEmpty() }
-    val enDirecto = conCanal.filter { it.vivo }
-    val luego = conCanal.filter { !it.vivo && it.inicio < ahora + 12 * 3600_000L }
-    val porClave = cat.canales.associateBy { it.clave }
-    val vistos = ajustes.vistos.mapNotNull { porClave[it] }.take(10)
-    val favoritos = cat.canales.filter { it.favorito || datos.cambios < 0 }
+    // Todo se calcula una vez por catálogo: moverse con el mando solo cambia el destacado, sin rehacer listas
+    val conCanal = remember(cat) { cat.eventos.filter { !it.aplazado && !it.posible && !it.apagada && cat.canalesDe(it).isNotEmpty() } }
+    val enDirecto = remember(conCanal) { conCanal.filter { it.vivo } }
+    val luego = remember(conCanal) { conCanal.filter { !it.vivo && it.inicio < ahora + 12 * 3600_000L } }
+    val vistos = remember(cat) { val porClave = cat.canales.associateBy { it.clave }; ajustes.vistos.mapNotNull { porClave[it] }.take(10) }
+    val favoritos = remember(cat, datos.cambios) { cat.canales.filter { it.favorito } }
+    val porCategoria = remember(cat) {
+        val ocultas = datos.ocultas
+        cat.canales.filter { it.categoria.isNotEmpty() && Modelo.sinTildes(it.categoria) !in ocultas }.groupBy { it.categoria }
+            .let { m -> cat.categorias.filter { it in m }.take(14).map { it to m.getValue(it).sortedBy { c -> c.estado }.take(14) } }
+    }
     var destacado by remember(cat) { mutableStateOf((enDirecto + luego).firstOrNull()) }
     val pedirVer = remember { FocusRequester() }
     LaunchedEffect(cat) { try { pedirVer.requestFocus() } catch (_: Exception) {} }
@@ -322,11 +327,9 @@ fun PortadaTele(datos: Datos, cat: Catalogo, ajustes: Ajustes, conexion: Conexio
             item(key = "r-vistos") { FilaCanalesTele(vistos, datos) }
         }
         if (ajustes.filasCategorias) {
-            val ocultas = datos.ocultas
-            val porCat = cat.canales.filter { it.categoria.isNotEmpty() && Modelo.sinTildes(it.categoria) !in ocultas }.groupBy { it.categoria }
-            for (nombre in cat.categorias.filter { it in porCat }.take(14)) {
+            for ((nombre, lista) in porCategoria) {
                 item(key = "t-cat-$nombre") { TituloFilaTele(nombre) }
-                item(key = "r-cat-$nombre") { FilaCanalesTele(porCat.getValue(nombre).sortedBy { it.estado }.take(14), datos) }
+                item(key = "r-cat-$nombre") { FilaCanalesTele(lista, datos) }
             }
         }
         item(key = "fin") { Spacer(Modifier.height(30.dp)) }

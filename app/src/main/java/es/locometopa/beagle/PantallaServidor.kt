@@ -128,8 +128,9 @@ private fun AjustesGenerales(conexion: Conexion, ajustes: Ajustes, alCambiarServ
     ) {
         var avanzado by remember { mutableStateOf(false) }
         BackHandler(enabled = avanzado) { avanzado = false }
-        Text(if (avanzado) "Ajustes avanzados" else "Ajustes", fontSize = 28.sp, color = Colores.Texto, fontWeight = FontWeight.SemiBold)
+        if (avanzado || esMovil()) Text(if (avanzado) "Ajustes avanzados" else "Ajustes", fontSize = 28.sp, color = Colores.Texto, fontWeight = FontWeight.SemiBold)
         if (!avanzado) {
+        FilaAjuste("Buscar actualización de Beagle", "versión ${ajustes.version()} · buscar ›", { BuscarActualizacion.ahora() })
         TituloAjustes("Canales y móvil")
         FilaAjuste("Listas de canales", "encender, apagar, añadir ›", abrirListas)
         var movil by remember { mutableStateOf(PanelMovil.activo) }

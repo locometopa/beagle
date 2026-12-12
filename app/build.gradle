@@ -41,7 +41,10 @@ android {
     buildTypes {
         release {
             signingConfig hayFirma ? signingConfigs.beagle : signingConfigs.debug
-            minifyEnabled false
+            // R8: quita lo que no se usa y optimiza Compose (va bastante más fluida en la tele)
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
             if (hayFirma) signingConfig signingConfigs.beagle
@@ -81,4 +84,6 @@ dependencies {
     implementation 'com.google.zxing:core:3.5.3'
     // Compose for TV
     implementation 'androidx.tv:tv-material:1.0.0'
+    // Aplica los perfiles de arranque de Compose al instalar la APK a mano (arranque y desplazamientos más suaves)
+    implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
 }
