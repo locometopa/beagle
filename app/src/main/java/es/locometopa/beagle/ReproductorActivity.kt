@@ -128,13 +128,30 @@ class ReproductorActivity : Activity() {
     private var ultimoOk = 0L
     private var cargaPendiente: Runnable? = null
     private val probadoTs = HashSet<String>()        // enlaces en los que HLS no arrancó y se ha probado el TS
-    private var colchonMs = 12_000L
+    private var colchonMs = 20_000L                  // 20 s por detrás del directo: aguanta mejor los parones del P2P
     private val cortes = ArrayList<Long>()           // momentos de los últimos cortes (para detectar enlaces inestables)
     private var listoDesde = 0L                      // desde cuándo está en «listo» sin parar
     private var posVista = -1L
     private var posDesde = 0L
     private var sonandoDesde = 0L
     private var puntoOk = false
+
+    // Cada 30 s: al servidor, qué enlace suena y cuál sería el siguiente (reserva en caliente)
+    private val latido: Runnable = object : Runnable {
+        override fun run() {
+            ui.postDelayed(this, 30_000)
+            val c = canales.getOrNull(indice) ?: return
+            if (esVideo() || equipo.isEmpty()) return
+            val actual = fuentes.getOrNull(fuente)?.takeIf { !it.directo }?.id ?: ""
+            val ace = fuentes.filter { !it.directo && it.id.isNotEmpty() }
+            if (ace.size < 2) return
+            val pos = ace.indexOfFirst { it.id == actual }
+            val reserva = ace[(if (pos < 0) 0 else pos + 1) % ace.size].id
+            if (reserva == actual) return
+            val eq = equipo; val titulo = c.titulo
+            red.execute { try { Servidor.viendo(eq, titulo, actual, reserva) } catch (x: Exception) { /* sin reserva esta vez */ } }
+        }
+    }
 
     private val ocultarPanel = Runnable { panel.animate().alpha(0f).setDuration(300) }
     private val ocultarZap = Runnable { txtZap.visibility = View.GONE }
@@ -156,6 +173,7 @@ class ReproductorActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        ui.postDelayed(latido, 8_000)
         val modo = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
         esTele = modo?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
 
@@ -880,7 +898,7 @@ class ReproductorActivity : Activity() {
         statUrl = emision.estado
         commandUrl = emision.orden
         val mi = MediaItem.Builder().setUri(Uri.parse(emision.url))
-        colchonMs = (fuentes.getOrNull(fuente)?.let { ajustes.colchon(it.id) } ?: 12) * 1000L
+        colchonMs = (fuentes.getOrNull(fuente)?.let { ajustes.colchon(it.id) } ?: 20) * 1000L
         if (hls) {
             mi.setMimeType(MimeTypes.APPLICATION_M3U8)
             // Unos segundos de colchón respecto al directo: los parones cortos del P2P no llegan a la imagen

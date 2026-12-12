@@ -288,6 +288,13 @@ object Servidor {
         pedirJson(casa(equipo) + "/api/incidencias", 8000, "POST", JSONObject().put("lista", org.json.JSONArray().put(o)).toString())
     }
 
+    /** Avisa al servidor de qué se está viendo y cuál es el siguiente enlace que se probaría si este se corta:
+     *  el servidor lo deja cargando en el motor (reserva en caliente) para que el cambio sea casi instantáneo. */
+    fun viendo(equipo: String, canal: String, actual: String, reserva: String) {
+        val o = JSONObject().put("equipo", equipo).put("canal", canal).put("actual", actual).put("reserva", reserva)
+        pedirJson(casa(equipo) + "/api/viendo", 5000, "POST", o.toString())
+    }
+
     fun informeIncidencias(equipo: String, dias: Int = 7): String = pedir(casa(equipo) + "/api/incidencias/informe?dias=$dias", 10000)
 
     fun borrarIncidencias(equipo: String) { pedirJson(casa(equipo) + "/api/incidencias", 10000, "DELETE", null) }
