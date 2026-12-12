@@ -108,7 +108,10 @@ fun AvisoActualizacion(ajustes: Ajustes, repetir: Int = 0, modifier: Modifier = 
     val pedirFoco = remember { FocusRequester() }
     // Al salir el aviso (o cambiar de paso) el foco va solo al primer botón, para poder pulsarlo con el mando
     LaunchedEffect(f::class) {
-        if (f !is Fase.Descargando) { try { pedirFoco.requestFocus() } catch (e: Exception) { /* aún no está colocado */ } }
+        if (f !is Fase.Descargando) {
+            // La ventana tarda un instante en estar lista: se insiste un par de veces
+            repeat(5) { try { pedirFoco.requestFocus(); return@LaunchedEffect } catch (e: Exception) { kotlinx.coroutines.delay(100) } }
+        }
     }
     // Atrás = «Más tarde» (no mientras descarga)
     BackHandler(enabled = f !is Fase.Descargando) { ocultado = version }
@@ -120,8 +123,11 @@ fun AvisoActualizacion(ajustes: Ajustes, repetir: Int = 0, modifier: Modifier = 
         is Fase.Fallo -> "No se ha podido actualizar: ${f.motivo}"
         Fase.Nada -> ""
     }
-    // Ventana centrada sobre un fondo oscuro, como un diálogo
-    Box(modifier.background(Color(0xB3000000)), contentAlignment = Alignment.Center) {
+    // Diálogo de verdad (ventana propia): así OK y las flechas son suyos y no llegan al canal que hay detrás
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { if (f !is Fase.Descargando) ocultado = version },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Column(
             Modifier.width(640.dp).background(Color(0xFF0F1B22), RoundedCornerShape(16.dp)).padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

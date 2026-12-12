@@ -407,50 +407,62 @@ class ReproductorActivity : Activity() {
         fun seccion(t: String) { listaLateral.addView(texto(14f, Estilo.APAGADO, true).apply { text = t; setPadding(14 * d, 12 * d, 0, 4 * d) }) }
         val filas = ArrayList<Pair<View, () -> Boolean>>()
         val valores = ArrayList<Pair<TextView, () -> String>>()
-        fun fila(icono: String, nombre: String, valor: () -> String, visible: () -> Boolean = { true }, accion: () -> Unit) {
+        // Cada fila dice lo que hará al pulsar OK («Añadir a favoritos», «Parar la grabación»…) y, a la derecha, el valor actual;
+        // «›» indica que abre una lista para elegir
+        fun fila(icono: () -> String, nombre: () -> String, valor: () -> String, visible: () -> Boolean = { true }, accion: () -> Unit) {
             val v = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(14 * d, 8 * d, 14 * d, 8 * d)
+                setPadding(14 * d, 9 * d, 14 * d, 9 * d)
                 isFocusable = true; isClickable = true
                 val normal = GradientDrawable().apply { setColor(0); cornerRadius = 14f * d; setStroke(2 * d, 0) }
                 val foco = GradientDrawable().apply { setColor(0xFF173039.toInt()); cornerRadius = 14f * d; setStroke(2 * d, Estilo.ACENTO) }
                 background = android.graphics.drawable.StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_focused), foco); addState(intArrayOf(), normal) }
-                setOnClickListener { ui.removeCallbacks(ocultarControlesR); accion(); ui.postDelayed({ refrescarFilas(); programarOcultarControles() }, 1200) }
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 4 * d }
+                setOnClickListener {
+                    ui.removeCallbacks(ocultarControlesR); accion(); refrescarFilas()
+                    ui.postDelayed({ refrescarFilas(); programarOcultarControles() }, 1500)
+                }
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 3 * d }
             }
-            v.addView(texto(20f, Estilo.APAGADO, true).apply { text = icono; minWidth = 34 * d })
-            v.addView(texto(19f, Estilo.TEXTO, false).apply { text = nombre }, LinearLayout.LayoutParams(0, -2, 1f))
-            val t = texto(17f, Estilo.ACENTO, false).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (ancho * 0.45f).toInt() }
-            v.addView(t)
+            val ti = texto(20f, Estilo.APAGADO, true).apply { minWidth = 34 * d }
+            val tn = texto(19f, Estilo.TEXTO, false)
+            val t = texto(17f, Estilo.ACENTO, false).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (ancho * 0.42f).toInt() }
+            v.addView(ti); v.addView(tn, LinearLayout.LayoutParams(0, -2, 1f)); v.addView(t)
             listaLateral.addView(v)
             filas.add(v to visible)
-            valores.add(t to valor)
+            valores.add(ti to icono); valores.add(tn to nombre); valores.add(t to valor)
         }
+        fun fila(icono: String, nombre: String, valor: () -> String, visible: () -> Boolean = { true }, accion: () -> Unit) =
+            fila({ icono }, { nombre }, valor, visible, accion)
+        val canal = { canales.getOrNull(indice) }
+        val grabando = { canal()?.let { grabandoId.containsKey(it.clave) } == true }
+
+        seccion("Lo más usado")
+        fila({ if (canal()?.favorito == true) "★" else "☆" }, { if (canal()?.favorito == true) "Quitar de favoritos" else "Añadir a favoritos" },
+            { if (canal()?.favorito == true) "en favoritos" else "" }, { !esVideo() }) { canal()?.let { alternarFavorito(it) } }
+        fila({ if (grabando()) "■" else "◉" }, { if (grabando()) "Parar la grabación" else "Grabar este canal" },
+            { if (grabando()) "grabando" else "›" }, { !esVideo() }) { val c = canales[indice]; if (grabandoId.containsKey(c.clave)) pararGrabacion(c) else menuGrabar(c) }
+        fila("☰", "Ir a otro canal", { "${indice + 1} de ${canales.size}  ›" }, { canales.size > 1 }) { menuCanales() }
+        fila("⇄", "Cambiar de enlace", { "${fuente + 1} de ${fuentes.size}  ›" }, { fuentes.size > 1 }) { menuEnlaces() }
         seccion("Imagen y sonido")
-        fila("♪", "Sonido", { pistaActual(C.TRACK_TYPE_AUDIO) }) { menuPistas(C.TRACK_TYPE_AUDIO) }
-        fila("▤", "Subtítulos", { pistaActual(C.TRACK_TYPE_TEXT) }) { menuPistas(C.TRACK_TYPE_TEXT) }
-        fila("▦", "Calidad", { calidadActual() }, { player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.length > 1 } }) { menuCalidad() }
-        fila("⇄", "Enlace", { "${fuente + 1} de ${fuentes.size}" }, { fuentes.size > 1 }) { menuEnlaces() }
-        fila("◧", "Formato", { if (formato == "hls") "HLS" else "TS" }, { fuentes.getOrNull(fuente)?.directo == false && !esVideo() }) { alternarFormato() }
-        fila("⛶", "Pantalla", { listOf("Ajustada", "Ampliada", "Estirada")[modoPantalla] }) { cambiarPantalla() }
-        seccion("Canal")
-        fila("★", "Favorito", { if (canales.getOrNull(indice)?.favorito == true) "Sí" else "No" }, { !esVideo() }) { canales.getOrNull(indice)?.let { alternarFavorito(it) } }
-        fila("◉", "Grabar", { if (canales.getOrNull(indice)?.let { grabandoId.containsKey(it.clave) } == true) "Grabando · parar" else "No" }, { !esVideo() }) {
-            val c = canales[indice]; if (grabandoId.containsKey(c.clave)) pararGrabacion(c) else menuGrabar(c)
-        }
-        fila("☰", "Ir a otro canal", { "${indice + 1} de ${canales.size}" }, { canales.size > 1 }) { menuCanales() }
-        fila("♫", "Convertir el sonido", { if (enAac()) "Convertido" else "Original" }, { esVideo() }) {
+        fila("♪", "Sonido", { pistaActual(C.TRACK_TYPE_AUDIO) + "  ›" }, { player.currentTracks.groups.count { it.type == C.TRACK_TYPE_AUDIO } > 1 || esVideo() }) { menuPistas(C.TRACK_TYPE_AUDIO) }
+        // Los subtítulos solo tienen sentido en películas y vídeos, no en las emisiones en directo
+        fila("▤", "Subtítulos", { pistaActual(C.TRACK_TYPE_TEXT) + "  ›" }, { esVideo() }) { menuPistas(C.TRACK_TYPE_TEXT) }
+        fila("▦", "Calidad", { calidadActual() + "  ›" }, { player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.length > 1 } }) { menuCalidad() }
+        fila("⛶", "Tamaño de la imagen", { listOf("Ajustada", "Ampliada", "Estirada")[modoPantalla] }) { cambiarPantalla() }
+        fila("♫", { "Sonido convertido en el servidor" }, { if (enAac()) "Sí" else "No" }, { esVideo() }) {
             val e = fuentes[fuente]; val conv = enAac()
             aacT = posVideo(); aacPend = -1L
             if (conv) soloAac.remove(e.url) else soloAac.add(e.url)
             ajustes.soloAac = soloAac; avisoAudio = conv; reintentos = 0
             cargar(nuevo = false)
         }
+        seccion("Si va mal")
         fila("⟳", "Volver a cargar", { "" }) { reintentos = 0; vueltas = 0; cargar(nuevo = false) }
         fila("▣", "Recolocar la imagen", { "si se congela" }, { !esVideo() }) { recolocar() }
+        fila("◧", "Formato de la emisión", { if (formato == "hls") "HLS" else "TS" }, { fuentes.getOrNull(fuente)?.directo == false && !esVideo() }) { alternarFormato() }
         fila("ⓘ", "Datos técnicos", { "" }) { ocultarControles(); txtAyuda.text = datosTecnicos(); mostrarPanel(10000) }
         fila("←", "Salir a la lista", { "" }) { finish() }
-        lateral.addView(texto(14f, Estilo.APAGADO, false).apply { text = "▲▼ elegir  ·  OK cambiar  ·  ◀ o Atrás: cerrar  ·  ≡ abre y cierra"; setPadding(0, 10 * d, 0, 0) })
+        lateral.addView(texto(14f, Estilo.APAGADO, false).apply { text = "▲▼ elegir  ·  OK  ·  ◀ o Atrás: cerrar  ·  ≡ abre y cierra"; setPadding(0, 10 * d, 0, 0) })
         botonesOpcionales = filas
         filasValores = valores
         anchoLateral = ancho
@@ -1379,6 +1391,7 @@ class ReproductorActivity : Activity() {
                 if (error.isEmpty()) {
                     canal.favorito = poner
                     rotular()
+                    if (controlesVisibles) refrescarFilas()
                     txtEstado.text = if (poner) "★ Añadido a favoritos" else "Quitado de favoritos"
                 } else {
                     txtEstado.text = "No se ha podido cambiar el favorito: $error"
