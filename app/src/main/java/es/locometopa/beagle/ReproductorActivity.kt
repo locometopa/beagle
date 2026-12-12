@@ -449,7 +449,7 @@ class ReproductorActivity : Activity() {
         fila("▤", "Subtítulos", { pistaActual(C.TRACK_TYPE_TEXT) + "  ›" }, { esVideo() }) { menuPistas(C.TRACK_TYPE_TEXT) }
         fila("▦", "Calidad", { calidadActual() + "  ›" }, { player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.length > 1 } }) { menuCalidad() }
         fila("⛶", "Tamaño de la imagen", { listOf("Ajustada", "Ampliada", "Estirada")[modoPantalla] }) { cambiarPantalla() }
-        fila("♫", { "Sonido convertido en el servidor" }, { if (enAac()) "Sí" else "No" }, { esVideo() }) {
+        fila("♫", "Sonido convertido en el servidor", { if (enAac()) "Sí" else "No" }, { esVideo() }) {
             val e = fuentes[fuente]; val conv = enAac()
             aacT = posVideo(); aacPend = -1L
             if (conv) soloAac.remove(e.url) else soloAac.add(e.url)
